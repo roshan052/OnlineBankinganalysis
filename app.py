@@ -6,26 +6,51 @@ import plotly.graph_objects as go
 from wordcloud import WordCloud, STOPWORDS
 import matplotlib.pyplot as plt
 import re
+import os
 
-st.set_page_config(page_title="Digital Payment Adoption Dashboard", layout="wide")
-st.title("📊 Digital Payment Adoption Survey Dashboard")
-st.markdown("This interactive app analyzes student perception, adoption behavior, and challenges faced with digital banking and payment systems.")
+# Configure page styling and title
+st.set_page_config(
+    page_title="Digital Payment Adoption Dashboard",
+    page_icon="📊",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
 
-# Try to load cleaned dataset
-try:
-    df = pd.read_csv('/content/drive/MyDrive/Onlinebanking/cleaned_data.csv')
-except Exception as e:
-    st.warning("Cleaned dataset not loaded automatically from Drive path. Please upload your cleaned_data.csv file below to view the visualizations.")
-    uploaded_file = st.file_uploader("Upload cleaned_data.csv", type="csv")
+# Main App Header
+st.title("📊 Student Digital Payment Adoption Dashboard")
+st.markdown("An interactive visual analytics platform to understand adoption rates, customer perception, and common user pain points.")
+st.markdown("---")
+
+# Load dataset robustly
+@st.cache_data
+def load_dataset():
+    paths = [
+        "/content/drive/MyDrive/Onlinebanking/cleaned_data.csv",
+        "cleaned_data.csv"
+    ]
+    for path in paths:
+        if os.path.exists(path):
+            return pd.read_csv(path)
+    return None
+
+df = load_dataset()
+
+# Uploader fallback for local machine / Streamlit Cloud hosting
+if df is None:
+    st.info("💡 **No dataset detected automatically.** Please upload the 'cleaned_data.csv' file below to view the dashboard.")
+    uploaded_file = st.file_uploader("Upload cleaned_data.csv", type=["csv"])
     if uploaded_file is not None:
         df = pd.read_csv(uploaded_file)
     else:
         st.stop()
 
-# Sidebar stats
-st.sidebar.header("Dataset Overview")
-st.sidebar.metric("Total Survey Responses", len(df))
-st.sidebar.metric("Unique Questions", df.shape[1])
+# Sidebar Metrics
+st.sidebar.header("📈 Survey Quick Statistics")
+total_surveyed = len(df)
+adoption_pct = (df.iloc[:, 5].str.strip().str.lower() == 'yes').sum() / total_surveyed * 100
+
+st.sidebar.metric("Total Respondents", f"{total_surveyed:,}")
+st.sidebar.metric("Adoption Rate", f"{adoption_pct:.1f}%")
 
 # Identify Column Groups
 demographic_cols = df.columns[:5].tolist()
@@ -33,151 +58,131 @@ usage_cols = df.columns[5:10].tolist()
 attitude_cols = df.columns[10:22].tolist()
 feedback_cols = df.columns[22:25].tolist()
 
-# Tabs
-tab1, tab2, tab3, tab4 = st.tabs(["👥 Demographics", "💳 Usage & Adoption", "🧠 Perceptions & Attitudes", "💬 Challenges & Feedback"])
+# Application Navigation
+tab1, tab2, tab3, tab4 = st.tabs([
+    "👥 Demographic Segmentation", 
+    "💳 Usage & Service Ecosystem", 
+    "🧠 Attitudinal Analysis (Likert)", 
+    "💬 Feedback & Obstacles"
+])
 
 with tab1:
-    st.header("Demographic Profile of Respondents")
+    st.subheader("Participant Profile")
     col1, col2 = st.columns(2)
     with col1:
-        fig_age = px.pie(df, names=demographic_cols[0], title="Age Group Distribution", hole=0.4)
+        fig_age = px.pie(df, names=demographic_cols[0], title="Age Groups", hole=0.4, color_discrete_sequence=px.colors.sequential.Teal)
         st.plotly_chart(fig_age, use_container_width=True)
     with col2:
-        fig_gender = px.pie(df, names=demographic_cols[1], title="Gender Distribution", hole=0.4)
+        fig_gender = px.pie(df, names=demographic_cols[1], title="Gender Profile", hole=0.4, color_discrete_sequence=px.colors.sequential.Mint)
         st.plotly_chart(fig_gender, use_container_width=True)
-
-    fig_uni = px.histogram(df, y=demographic_cols[2], title="Respondent University Distribution",
-                           color_discrete_sequence=["teal"]).update_yaxes(categoryorder="total ascending")
+        
+    fig_uni = px.histogram(df, y=demographic_cols[2], title="Respondents per University",
+                           color_discrete_sequence=["#1f9e89"]).update_yaxes(categoryorder="total ascending")
     st.plotly_chart(fig_uni, use_container_width=True)
 
 with tab2:
-    st.header("Digital Payment Usage Trends")
+    st.subheader("Digital Payment Adoption Flow & Services")
     
-    st.subheader("Adoption & Frequency Flow")
+    # Sankey flow representation
     flow_df = df[[demographic_cols[0], usage_cols[0], usage_cols[2]]].copy().fillna("Unknown").astype(str)
     age_nodes = ["Age: " + x for x in flow_df[demographic_cols[0]].unique()]
     adoption_nodes = ["Adoption: " + x for x in flow_df[usage_cols[0]].unique()]
     frequency_nodes = ["Frequency: " + x for x in flow_df[usage_cols[2]].unique()]
+    
     labels = age_nodes + adoption_nodes + frequency_nodes
     node_index = {name: i for i, name in enumerate(labels)}
     
-    source, target, value = [], [], []
-    for _, row in flow_df.groupby([demographic_cols[0], usage_cols[0]]).size().reset_index(name="Count").iterrows():
-        source.append(node_index["Age: " + row[demographic_cols[0]]])
-        target.append(node_index["Adoption: " + row[usage_cols[0]]])
-        value.append(row["Count"])
-    for _, row in flow_df.groupby([usage_cols[0], usage_cols[2]]).size().reset_index(name="Count").iterrows():
-        source.append(node_index["Adoption: " + row[usage_cols[0]]])
-        target.append(node_index["Frequency: " + row[usage_cols[2]]])
-        value.append(row["Count"])
-
+    src, tgt, val = [], [], []
+    for _, r in flow_df.groupby([demographic_cols[0], usage_cols[0]]).size().reset_index(name="C").iterrows():
+        src.append(node_index["Age: " + r[demographic_cols[0]]])
+        tgt.append(node_index["Adoption: " + r[usage_cols[0]]])
+        val.append(r["C"])
+    for _, r in flow_df.groupby([usage_cols[0], usage_cols[2]]).size().reset_index(name="C").iterrows():
+        src.append(node_index["Adoption: " + r[usage_cols[0]]])
+        tgt.append(node_index["Frequency: " + r[usage_cols[2]]])
+        val.append(r["C"])
+        
     fig_sankey = go.Figure(go.Sankey(
-        node=dict(pad=20, thickness=20, label=labels, color="teal"),
-        link=dict(source=source, target=target, value=value)
+        node=dict(pad=15, thickness=20, label=labels, color="teal"),
+        link=dict(source=src, target=tgt, value=val)
     ))
-    fig_sankey.update_layout(title="From Demographics to Digital Payment Behavior", height=500)
+    fig_sankey.update_layout(title="Adoption Flow: From Age to Frequency", height=450)
     st.plotly_chart(fig_sankey, use_container_width=True)
-
-    st.subheader("Service Usage Landscape")
+    
+    # Treemap of payment services used
     services = df[usage_cols[1]].dropna().astype(str).str.split(r'[,;|]').explode().str.strip()
     services = services[(services != "") & (services.str.lower() != "unknown")]
     service_counts = services.value_counts().reset_index()
-    service_counts.columns = ["Service", "Responses"]
+    service_counts.columns = ["Service", "Count"]
     
-    fig_treemap = px.treemap(
-        service_counts,
-        path=["Service"],
-        values="Responses",
-        color="Responses",
-        color_continuous_scale="Teal",
-        title="Ecosystem Heatmap"
-    )
-    st.plotly_chart(fig_treemap, use_container_width=True)
+    fig_tree = px.treemap(service_counts, path=["Service"], values="Count", color="Count", color_continuous_scale="Teal", title="Preferred Digital Services Treemap")
+    st.plotly_chart(fig_tree, use_container_width=True)
 
 with tab3:
-    st.header("Attitudinal & Perception Analysis")
+    st.subheader("Student Opinions & Perception Analysis")
     
-    likert_map = {"strongly disagree": 1, "disagree": 2, "neutral": 3, "neither agree nor disagree": 3, "agree": 4, "strongly agree": 5}
-    def convert_likert(val):
-        if pd.isna(val): return np.nan
-        s = str(val).strip().lower()
-        for l, sc in likert_map.items():
-            if l in s:
-                return sc
+    # Map Likert scales
+    lik_map = {"strongly disagree": 1, "disagree": 2, "neutral": 3, "neither agree nor disagree": 3, "agree": 4, "strongly agree": 5}
+    def to_likert(v):
+        if pd.isna(v): return np.nan
+        s = str(v).strip().lower()
+        for l, sc in lik_map.items():
+            if l in s: return sc
         match = re.match(r'^\s*([1-5])', s)
         return int(match.group(1)) if match else np.nan
 
     likert_df = pd.DataFrame(index=df.index)
     for col in attitude_cols:
-        likert_df[col] = df[col].apply(convert_likert)
-
-    st.subheader("Student Perceptions (Diverging Likert Chart)")
+        likert_df[col] = df[col].apply(to_likert)
+        
+    # Diverging bar chart
+    labels_map = {1: "Strongly Disagree", 2: "Disagree", 3: "Neutral", 4: "Agree", 5: "Strongly Agree"}
+    color_palette = {1: "#B94B4B", 2: "#E59B83", 3: "#D5D5D5", 4: "#75B9A4", 5: "#237A65"}
     fig_likert = go.Figure()
-    response_labels = {1: "Strongly Disagree", 2: "Disagree", 3: "Neutral", 4: "Agree", 5: "Strongly Agree"}
-    colors = {1: "#B94B4B", 2: "#E59B83", 3: "#D5D5D5", 4: "#75B9A4", 5: "#237A65"}
     
     for score in range(1, 6):
-        values = []
+        percentages = []
         for col in attitude_cols:
             counts = likert_df[col].value_counts()
             tot = likert_df[col].notna().sum()
             pct = (counts.get(score, 0) / tot * 100) if tot else 0
             if score in [1, 2]:
                 pct *= -1
-            values.append(pct)
+            percentages.append(pct)
+            
         fig_likert.add_trace(go.Bar(
-            name=response_labels[score], y=attitude_cols, x=values, orientation="h",
-            marker_color=colors[score], hovertemplate="%{y}<br>%{x:.1f}%<extra></extra>"
+            name=labels_map[score], y=attitude_cols, x=percentages, orientation="h",
+            marker_color=color_palette[score], hovertemplate="%{y}<br>%{x:.1f}%<extra></extra>"
         ))
-    fig_likert.update_layout(barmode="relative", xaxis_title="Percentage of Responses", template="plotly_white", height=600)
+        
+    fig_likert.update_layout(barmode="relative", xaxis_title="Percentage Response direction (Disagree vs. Agree)", template="plotly_white", height=550)
     fig_likert.update_yaxes(autorange="reversed")
     st.plotly_chart(fig_likert, use_container_width=True)
 
-    col_radar, col_corr = st.columns([1, 1])
-    with col_radar:
-        st.subheader("Perception Radar")
-        avg_scores = likert_df.mean().dropna()
-        fig_radar = go.Figure(go.Scatterpolar(
-            r=avg_scores.values,
-            theta=[f"Q{i+11}" for i in range(len(avg_scores))],
-            fill="toself", name="Avg Agreement"
-        ))
-        fig_radar.update_layout(polar=dict(radialaxis=dict(visible=True, range=[0, 5])), height=450)
-        st.plotly_chart(fig_radar, use_container_width=True)
-    with col_corr:
-        st.subheader("Correlation Bubble Matrix")
-        corr = likert_df.corr()
-        corr_long = corr.stack().reset_index()
-        corr_long.columns = ["Q1", "Q2", "Correlation"]
-        fig_corr = px.scatter(
-            corr_long, x="Q1", y="Q2", size=corr_long["Correlation"].abs(), color="Correlation",
-            color_continuous_scale="RdBu", range_color=[-1, 1], size_max=25, height=450
-        )
-        st.plotly_chart(fig_corr, use_container_width=True)
-
 with tab4:
-    st.header("Challenges and Feedback Insights")
+    st.subheader("Feedback Word Cloud & Core Painpoints")
     
-    feedback_text = " ".join(df[feedback_cols].fillna("").astype(str).values.flatten())
-    feedback_text = re.sub(r'\b(unknown|nan|none)\b', '', feedback_text, flags=re.IGNORECASE)
+    text_data = " ".join(df[feedback_cols].fillna("").astype(str).values.flatten())
+    text_data = re.sub(r'\b(unknown|nan|none)\b', '', text_data, flags=re.IGNORECASE)
     
     custom_stopwords = set(STOPWORDS).union({
-        "payment", "payments", "digital", "using", "use", "would", "could", "should",
+        "payment", "payments", "digital", "using", "use", "would", "could",
         "please", "also", "much", "more", "student", "services", "service"
     })
     
-    col_cloud, col_list = st.columns(2)
+    col_cloud, col_freq = st.columns(2)
+    
     with col_cloud:
-        st.subheader("Most Mentioned Challenges (Word Cloud)")
-        wc = WordCloud(width=800, height=500, background_color="white", stopwords=custom_stopwords, collocations=False).generate(feedback_text)
+        st.markdown("#### Painpoint Word Cloud")
+        wc = WordCloud(width=800, height=450, background_color="white", stopwords=custom_stopwords, collocations=False).generate(text_data)
         fig_wc, ax = plt.subplots()
         ax.imshow(wc, interpolation="bilinear")
         ax.axis("off")
         st.pyplot(fig_wc)
-
-    with col_list:
-        st.subheader("Top 10 Critical Sentiment Keywords")
-        words = re.findall(r'\b[a-zA-Z]{3,}\b', feedback_text.lower())
+        
+    with col_freq:
+        st.markdown("#### Top Friction Keywords")
+        words = re.findall(r'\b[a-zA-Z]{3,}\b', text_data.lower())
         word_counts = pd.Series([w for w in words if w not in {sw.lower() for sw in custom_stopwords}]).value_counts().head(10).reset_index()
         word_counts.columns = ["Keyword", "Frequency"]
         fig_bar = px.bar(word_counts, x="Frequency", y="Keyword", orientation="h", text="Frequency", color="Frequency", color_continuous_scale="Teal").update_yaxes(categoryorder="total ascending")
