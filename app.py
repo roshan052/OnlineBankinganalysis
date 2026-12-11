@@ -15,8 +15,7 @@ st.markdown("This interactive app analyzes student perception, adoption behavior
 try:
     df = pd.read_csv('/content/drive/MyDrive/Onlinebanking/cleaned_data.csv')
 except Exception as e:
-    # Fallback to a mock empty state or let user upload
-    st.warning("Cleaned dataset not loaded automatically from Drive path. Please upload your cleaned dataset.")
+    st.warning("Cleaned dataset not loaded automatically from Drive path. Please upload your cleaned_data.csv file below to view the visualizations.")
     uploaded_file = st.file_uploader("Upload cleaned_data.csv", type="csv")
     if uploaded_file is not None:
         df = pd.read_csv(uploaded_file)
@@ -26,7 +25,7 @@ except Exception as e:
 # Sidebar stats
 st.sidebar.header("Dataset Overview")
 st.sidebar.metric("Total Survey Responses", len(df))
-st.sidebar.metric("Unique Questions Analyzed", df.shape[1])
+st.sidebar.metric("Unique Questions", df.shape[1])
 
 # Identify Column Groups
 demographic_cols = df.columns[:5].tolist()
@@ -34,7 +33,7 @@ usage_cols = df.columns[5:10].tolist()
 attitude_cols = df.columns[10:22].tolist()
 feedback_cols = df.columns[22:25].tolist()
 
-# Create Tabs for neat division
+# Tabs
 tab1, tab2, tab3, tab4 = st.tabs(["👥 Demographics", "💳 Usage & Adoption", "🧠 Perceptions & Attitudes", "💬 Challenges & Feedback"])
 
 with tab1:
@@ -54,7 +53,6 @@ with tab1:
 with tab2:
     st.header("Digital Payment Usage Trends")
     
-    # Sankey Flow Diagram
     st.subheader("Adoption & Frequency Flow")
     flow_df = df[[demographic_cols[0], usage_cols[0], usage_cols[2]]].copy().fillna("Unknown").astype(str)
     age_nodes = ["Age: " + x for x in flow_df[demographic_cols[0]].unique()]
@@ -80,7 +78,6 @@ with tab2:
     fig_sankey.update_layout(title="From Demographics to Digital Payment Behavior", height=500)
     st.plotly_chart(fig_sankey, use_container_width=True)
 
-    # Treemap of Used Services
     st.subheader("Service Usage Landscape")
     services = df[usage_cols[1]].dropna().astype(str).str.split(r'[,;|]').explode().str.strip()
     services = services[(services != "") & (services.str.lower() != "unknown")]
@@ -100,7 +97,6 @@ with tab2:
 with tab3:
     st.header("Attitudinal & Perception Analysis")
     
-    # Prep Likert scale dataframe
     likert_map = {"strongly disagree": 1, "disagree": 2, "neutral": 3, "neither agree nor disagree": 3, "agree": 4, "strongly agree": 5}
     def convert_likert(val):
         if pd.isna(val): return np.nan
@@ -115,7 +111,6 @@ with tab3:
     for col in attitude_cols:
         likert_df[col] = df[col].apply(convert_likert)
 
-    # Diverging Likert Bar Chart
     st.subheader("Student Perceptions (Diverging Likert Chart)")
     fig_likert = go.Figure()
     response_labels = {1: "Strongly Disagree", 2: "Disagree", 3: "Neutral", 4: "Agree", 5: "Strongly Agree"}
@@ -138,7 +133,6 @@ with tab3:
     fig_likert.update_yaxes(autorange="reversed")
     st.plotly_chart(fig_likert, use_container_width=True)
 
-    # Radar Chart & Correlation Matrix
     col_radar, col_corr = st.columns([1, 1])
     with col_radar:
         st.subheader("Perception Radar")
