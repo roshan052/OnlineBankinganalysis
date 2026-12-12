@@ -58,7 +58,12 @@ burnt_orange = "#CE7F20"
 
 # 2. Optimized Cache Data Loading
 @st.cache_data
-def load_data():
+def load_data(uploaded_file=None):
+    if uploaded_file is not None:
+        if uploaded_file.name.endswith('.xlsx'):
+            return pd.read_excel(uploaded_file)
+        else:
+            return pd.read_csv(uploaded_file)
     # Attempt to load newly cleaned and standardized dataset
     paths = [
         '/content/drive/MyDrive/Onlinebanking/DigitalPaymentAdoption_Cleaned.xlsx',
@@ -82,10 +87,7 @@ if df is None:
     st.info("💡 **No dataset detected in standard paths.** Please upload your cleaned survey data to begin.")
     uploaded_file = st.file_uploader("Upload 'DigitalPaymentAdoption_Cleaned.xlsx' or 'cleaned_data.csv' here:", type=["xlsx", "csv"])
     if uploaded_file is not None:
-        if uploaded_file.name.endswith('.xlsx'):
-            df = pd.read_excel(uploaded_file)
-        else:
-            df = pd.read_csv(uploaded_file)
+        df = load_data(uploaded_file)
     else:
         st.stop()
 
@@ -99,7 +101,7 @@ feedback_cols = [c for c in df.columns if any(x in c.lower() for x in ['challeng
 st.sidebar.image("https://images.unsplash.com/photo-1559526324-4b87b5e36e44?auto=format&fit=crop&w=100&q=80", width=80)
 st.sidebar.markdown(f"### **Research Filters**")
 
-# Add "All" options for filters to maintain analytical flexibility
+# Add \"All\" options for filters to maintain analytical flexibility
 all_unis = ["All"] + list(df[demographic_cols[2]].dropna().unique())
 selected_uni = st.sidebar.selectbox("🏫 University:", all_unis)
 
@@ -124,7 +126,7 @@ if selected_level != "All":
 
 # 4. Primary Research Portal Layout
 st.title("🏦 Digital Payment Adoption Survey Dashboard")
-st.markdown("**Academic Research Analytical Portal** | Synthetic Survey Baseline (N=2,500 students)")
+st.markdown("**Academic Research Analytical Portal** | Survey Baseline Analysis")
 
 # Main Dashboard Section Tabs
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
@@ -154,13 +156,13 @@ with tab1:
     top_age = filtered_df[age_col].mode().iloc[0] if len(filtered_df) > 0 and not filtered_df[age_col].empty else "N/A"
 
     with m1:
-        st.markdown(f'<div class="metric-card"><div class="metric-label">Survey Sample Size</div><div class="metric-value">{total_n:,}</div></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class=\"metric-card\"><div class=\"metric-label\">Survey Sample Size</div><div class=\"metric-value\">{total_n:,}</div></div>', unsafe_allow_html=True)
     with m2:
-        st.markdown(f'<div class="metric-card"><div class="metric-label">Digital Adoption Rate</div><div class="metric-value">{adopt_rate:.1f}%</div></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class=\"metric-card\"><div class=\"metric-label\">Digital Adoption Rate</div><div class=\"metric-value\">{adopt_rate:.1f}%</div></div>', unsafe_allow_html=True)
     with m3:
-        st.markdown(f'<div class="metric-card"><div class="metric-label">Top Usage Frequency</div><div class="metric-value">{top_freq}</div></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class=\"metric-card\"><div class=\"metric-label\">Top Usage Frequency</div><div class=\"metric-value\">{top_freq}</div></div>', unsafe_allow_html=True)
     with m4:
-        st.markdown(f'<div class="metric-card"><div class="metric-label">Dominant Age Group</div><div class="metric-value">{top_age}</div></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class=\"metric-card\"><div class=\"metric-label\">Dominant Age Group</div><div class=\"metric-value\">{top_age}</div></div>', unsafe_allow_html=True)
 
     st.markdown("---")
 
@@ -221,8 +223,6 @@ with tab3:
         labels = age_nodes + adopt_nodes + freq_nodes
         node_map = {n: i for i, n in enumerate(labels)}
 
-        source, target, value = [], [], {}
-        # Rebuilding dictionary references
         source, target, value = [], [], []
         for _, row in flow_data.groupby([demographic_cols[0], usage_cols[0]]).size().reset_index(name='C').iterrows():
             source.append(node_map["Age: " + row[demographic_cols[0]]])
