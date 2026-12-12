@@ -156,13 +156,13 @@ with tab1:
     top_age = filtered_df[age_col].mode().iloc[0] if len(filtered_df) > 0 and not filtered_df[age_col].empty else "N/A"
 
     with m1:
-        st.markdown(f'<div class=\"metric-card\"><div class=\"metric-label\">Survey Sample Size</div><div class=\"metric-value\">{total_n:,}</div></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="metric-card"><div class="metric-label">Survey Sample Size</div><div class="metric-value">{total_n:,}</div></div>', unsafe_allow_html=True)
     with m2:
-        st.markdown(f'<div class=\"metric-card\"><div class=\"metric-label\">Digital Adoption Rate</div><div class=\"metric-value\">{adopt_rate:.1f}%</div></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="metric-card"><div class="metric-label">Digital Adoption Rate</div><div class="metric-value">{adopt_rate:.1f}%</div></div>', unsafe_allow_html=True)
     with m3:
-        st.markdown(f'<div class=\"metric-card\"><div class=\"metric-label\">Top Usage Frequency</div><div class=\"metric-value\">{top_freq}</div></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="metric-card"><div class="metric-label">Top Usage Frequency</div><div class="metric-value">{top_freq}</div></div>', unsafe_allow_html=True)
     with m4:
-        st.markdown(f'<div class=\"metric-card\"><div class=\"metric-label\">Dominant Age Group</div><div class=\"metric-value\">{top_age}</div></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="metric-card"><div class="metric-label">Dominant Age Group</div><div class="metric-value">{top_age}</div></div>', unsafe_allow_html=True)
 
     st.markdown("---")
 
@@ -323,7 +323,7 @@ with tab5:
 
     # Allow direct academic CSV exports
     csv_data = filtered_df.to_csv(index=False).encode('utf-8')
-    st.download_button(
+    st.download_button( 
         label="📥 Download Filtered Survey Data as CSV",
         data=csv_data,
         file_name='Filtered_DigitalPayment_Data.csv',
