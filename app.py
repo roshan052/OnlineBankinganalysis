@@ -38,7 +38,7 @@ st.markdown("""
     .metric-value {
         font-size: 28px;
         font-weight: bold;
-        color: #2CE7F20;
+        color: #CE7F20;
     }
     .metric-label {
         font-size: 14px;
@@ -128,28 +128,28 @@ st.markdown("**Academic Research Analytical Portal** | Synthetic Survey Baseline
 
 # Main Dashboard Section Tabs
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
-    "📈 Overview Metrics", 
-    "🎓 Demographic Profile", 
-    "💳 Payment Behaviour", 
-    "🧠 Research Insights", 
+    "📈 Overview Metrics",
+    "🎓 Demographic Profile",
+    "💳 Payment Behaviour",
+    "🧠 Research Insights",
     "🔍 Clean Data Explorer"
 ])
 
 # SECTION A: OVERVIEW
 with tab1:
     st.markdown("### Key Performance Indicators (KPIs)")
-    
+
     # Layout Metrics Row
     m1, m2, m3, m4 = st.columns(4)
-    
+
     total_n = len(filtered_df)
     # Clean and resolve adoption percentages dynamically
     yes_count = filtered_df[usage_cols[0]].astype(str).str.strip().str.lower().eq('yes').sum() if len(filtered_df) > 0 else 0
     adopt_rate = (yes_count / total_n * 100) if total_n > 0 else 0.0
-    
+
     freq_col = usage_cols[2]
     top_freq = filtered_df[freq_col].mode().iloc[0] if len(filtered_df) > 0 and not filtered_df[freq_col].empty else "N/A"
-    
+
     age_col = demographic_cols[0]
     top_age = filtered_df[age_col].mode().iloc[0] if len(filtered_df) > 0 and not filtered_df[age_col].empty else "N/A"
 
@@ -163,8 +163,8 @@ with tab1:
         st.markdown(f'<div class="metric-card"><div class="metric-label">Dominant Age Group</div><div class="metric-value">{top_age}</div></div>', unsafe_allow_html=True)
 
     st.markdown("---")
-    
-    # Adoption Visual Block (Waffle Chart Alternative / Adoption Proportion Bar)
+
+    # Adoption Visual Block
     st.markdown("#### Adoption Proportion Profile")
     adopt_summary = filtered_df[usage_cols[0]].value_counts().reset_index()
     adopt_summary.columns = ['Status', 'Responses']
@@ -179,14 +179,14 @@ with tab1:
 with tab2:
     st.markdown("### Demographic & Academic Profiles")
     c1, c2 = st.columns(2)
-    
+
     with c1:
         fig_age = px.histogram(
-            filtered_df, x=demographic_cols[0], 
+            filtered_df, x=demographic_cols[0],
             color_discrete_sequence=[steel_blue], title="Age Group Distribution Plot"
         ).update_layout(template="plotly_white")
         st.plotly_chart(fig_age, use_container_width=True)
-        
+
     with c2:
         fig_level = px.histogram(
             filtered_df, x=demographic_cols[3],
@@ -208,7 +208,7 @@ with tab2:
 # SECTION C: PAYMENT BEHAVIOUR
 with tab3:
     st.markdown("### Consumer Payment Behavior & Ecosystem Mapping")
-    
+
     # Dynamic Sankey Flow
     st.markdown("#### Catagorical Adoption Path (Sankey Flow Chart)")
     flow_data = filtered_df[[demographic_cols[0], usage_cols[0], usage_cols[2]]].copy().dropna()
@@ -217,10 +217,12 @@ with tab3:
         age_nodes = ["Age: " + x for x in flow_data[demographic_cols[0]].unique()]
         adopt_nodes = ["Adoption: " + x for x in flow_data[usage_cols[0]].unique()]
         freq_nodes = ["Frequency: " + x for x in flow_data[usage_cols[2]].unique()]
-        
+
         labels = age_nodes + adopt_nodes + freq_nodes
         node_map = {n: i for i, n in enumerate(labels)}
-        
+
+        source, target, value = [], [], {}
+        # Rebuilding dictionary references
         source, target, value = [], [], []
         for _, row in flow_data.groupby([demographic_cols[0], usage_cols[0]]).size().reset_index(name='C').iterrows():
             source.append(node_map["Age: " + row[demographic_cols[0]]])
@@ -230,7 +232,7 @@ with tab3:
             source.append(node_map["Adoption: " + row[usage_cols[0]]])
             target.append(node_map["Frequency: " + row[usage_cols[2]]])
             value.append(row['C'])
-            
+
         fig_sankey = go.Figure(go.Sankey(
             node=dict(pad=15, thickness=20, label=labels, color=navy),
             link=dict(source=source, target=target, value=value, color=light_blue)
@@ -247,7 +249,7 @@ with tab3:
         service_counts = service_series.value_counts().reset_index()
         service_counts.columns = ["Service", "Mentions"]
         fig_tree = px.treemap(
-            service_counts, path=["Service"], values="Mentions", 
+            service_counts, path=["Service"], values="Mentions",
             color="Mentions", color_continuous_scale="Teal"
         )
         st.plotly_chart(fig_tree, use_container_width=True)
@@ -257,29 +259,29 @@ with tab3:
 # SECTION D: RESEARCH INSIGHTS (ATTITUDE ANALYSIS)
 with tab4:
     st.markdown("### Student Perception Metrics & Attitudinal Modeling")
-    
+
     # Safely Build & Display Likert Convergences
     likert_map = {
-        "strongly disagree": 1, "disagree": 2, "neutral": 3, 
+        "strongly disagree": 1, "disagree": 2, "neutral": 3,
         "neither agree nor disagree": 3, "agree": 4, "strongly agree": 5
     }
     def parse_lik_response(val):
         if pd.isna(val): return np.nan
         s = str(val).strip().lower()
         for l, sc in likert_map.items():
-            if l in s: return sc
-        match = re.match(r'^
-*([1-5])', s)
+            if l in s:
+                return sc
+        match = re.match(r'^\s*([1-5])', s)
         return int(match.group(1)) if match else np.nan
 
     likert_converted = pd.DataFrame(index=filtered_df.index)
     for col in attitude_cols:
         likert_converted[col] = filtered_df[col].apply(parse_lik_response)
-        
+
     st.markdown("#### Diverging Likert Chart Analysis (Perception Statements)")
     labels_mapping = {1: "Strongly Disagree", 2: "Disagree", 3: "Neutral", 4: "Agree", 5: "Strongly Agree"}
     color_palette = {1: "#B94B4B", 2: "#E59B83", 3: "#D5D5D5", 4: "#75B9A4", 5: "#237A65"}
-    
+
     fig_likert = go.Figure()
     for score in range(1, 6):
         percentages = []
@@ -290,16 +292,16 @@ with tab4:
             if score in [1, 2]:
                 pct *= -1
             percentages.append(pct)
-            
+
         fig_likert.add_trace(go.Bar(
             name=labels_mapping[score], y=[c.split(". ")[-1] for c in attitude_cols], x=percentages, orientation='h',
             marker_color=color_palette[score], hovertemplate="%{y}<br>%{x:.1f}%<extra></extra>"
         ))
-        
+
     fig_likert.update_layout(barmode="relative", xaxis_title="Disagreement (-) vs. Agreement (+)", template="plotly_white", height=550)
     fig_likert.update_yaxes(autorange="reversed")
     st.plotly_chart(fig_likert, use_container_width=True)
-    
+
     # Correlation Matrix Plot
     st.markdown("#### Pearson Attitude Matrix (Correlations Map)")
     corr_matrix = likert_converted.corr()
@@ -316,9 +318,9 @@ with tab4:
 with tab5:
     st.markdown("### Research Data Explorer & Export Matrix")
     st.markdown(f"Showing {len(filtered_df):,} out of {len(df):,} survey responses.")
-    
+
     st.dataframe(filtered_df.head(250))
-    
+
     # Allow direct academic CSV exports
     csv_data = filtered_df.to_csv(index=False).encode('utf-8')
     st.download_button(
